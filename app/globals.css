@@ -1,26 +1,147 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ocean-black: #050a0e;
+  --color-ocean-deep: #08141b;
+  --color-ocean-white: #edf2ef;
+  --color-ocean-muted: #89969b;
+
+  --font-display: var(--font-instrument);
+  --font-sans: var(--font-dm-sans);
+  --font-mono: var(--font-plex-mono);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background: var(--color-ocean-black);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--color-ocean-black);
+  color: var(--color-ocean-white);
+  font-family: var(--font-sans);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* -------------------------------------------------------------------------
+   Hero -> Reef transition
+   The Hero backdrop (black + video + tint) extends --hero-tail below the
+   section and dissolves into the fixed WebGL canvas with an eased alpha
+   mask, so there is never a hard edge, whatever the video or scene colour.
+   ------------------------------------------------------------------------- */
+:root {
+  --hero-tail: 62svh;
+}
+
+.hero-backdrop {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--hero-tail)),
+    rgb(0 0 0 / 0.957) calc(100% - var(--hero-tail) * 0.875),
+    rgb(0 0 0 / 0.844) calc(100% - var(--hero-tail) * 0.75),
+    rgb(0 0 0 / 0.684) calc(100% - var(--hero-tail) * 0.625),
+    rgb(0 0 0 / 0.5) calc(100% - var(--hero-tail) * 0.5),
+    rgb(0 0 0 / 0.316) calc(100% - var(--hero-tail) * 0.375),
+    rgb(0 0 0 / 0.156) calc(100% - var(--hero-tail) * 0.25),
+    rgb(0 0 0 / 0.043) calc(100% - var(--hero-tail) * 0.125),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--hero-tail)),
+    rgb(0 0 0 / 0.957) calc(100% - var(--hero-tail) * 0.875),
+    rgb(0 0 0 / 0.844) calc(100% - var(--hero-tail) * 0.75),
+    rgb(0 0 0 / 0.684) calc(100% - var(--hero-tail) * 0.625),
+    rgb(0 0 0 / 0.5) calc(100% - var(--hero-tail) * 0.5),
+    rgb(0 0 0 / 0.316) calc(100% - var(--hero-tail) * 0.375),
+    rgb(0 0 0 / 0.156) calc(100% - var(--hero-tail) * 0.25),
+    rgb(0 0 0 / 0.043) calc(100% - var(--hero-tail) * 0.125),
+    transparent 100%
+  );
+}
+
+/* Water colour deepens toward the end of the Hero, ahead of the dissolve */
+.hero-depth-tint {
+  height: calc(var(--hero-tail) + 45svh);
+  background: linear-gradient(
+    to bottom,
+    rgb(8 20 27 / 0) 0%,
+    rgb(8 20 27 / 0.02) 12%,
+    rgb(8 20 27 / 0.06) 25%,
+    rgb(8 20 27 / 0.12) 38%,
+    rgb(8 20 27 / 0.19) 50%,
+    rgb(8 20 27 / 0.25) 62%,
+    rgb(8 20 27 / 0.29) 75%,
+    rgb(8 20 27 / 0.31) 88%,
+    rgb(8 20 27 / 0.32) 100%
+  );
+}
+
+/* Header veil: flat tint + blur, faded out by an eased mask. Extends past the
+   header box so the fade happens over the scene, not inside the header. */
+.header-veil {
+  height: calc(100% + 64px);
+  background: rgb(5 10 14 / 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 42%,
+    rgb(0 0 0 / 0.93) 52%,
+    rgb(0 0 0 / 0.78) 61%,
+    rgb(0 0 0 / 0.58) 70%,
+    rgb(0 0 0 / 0.38) 79%,
+    rgb(0 0 0 / 0.2) 87%,
+    rgb(0 0 0 / 0.07) 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 42%,
+    rgb(0 0 0 / 0.93) 52%,
+    rgb(0 0 0 / 0.78) 61%,
+    rgb(0 0 0 / 0.58) 70%,
+    rgb(0 0 0 / 0.38) 79%,
+    rgb(0 0 0 / 0.2) 87%,
+    rgb(0 0 0 / 0.07) 94%,
+    transparent 100%
+  );
+}
+
+/* Soft bell-shaped veil behind the Reef heading. Starts and ends at zero
+   alpha, so it can never create an edge of its own. */
+.reef-veil {
+  height: 75svh;
+  background: linear-gradient(
+    to bottom,
+    rgb(8 20 27 / 0) 0%,
+    rgb(8 20 27 / 0.09) 14%,
+    rgb(8 20 27 / 0.17) 28%,
+    rgb(8 20 27 / 0.21) 40%,
+    rgb(8 20 27 / 0.17) 54%,
+    rgb(8 20 27 / 0.09) 70%,
+    rgb(8 20 27 / 0.03) 86%,
+    rgb(8 20 27 / 0) 100%
+  );
+}
+
+::selection {
+  background: #edf2ef;
+  color: #050a0e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
