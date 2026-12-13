@@ -169,9 +169,9 @@ export function createSandTextures() {
 
       // Restrained natural sand & fine shell/silt variation (avoiding bright blue/neon)
       const siltMix = THREE.MathUtils.clamp(patch * 0.7 + ripples * 0.3, 0, 1)
-      const r = Math.floor(THREE.MathUtils.lerp(28, 52, siltMix) + grain * 6)
-      const g = Math.floor(THREE.MathUtils.lerp(48, 72, siltMix) + grain * 7)
-      const b = Math.floor(THREE.MathUtils.lerp(50, 70, siltMix) + grain * 6)
+      const r = Math.floor(THREE.MathUtils.lerp(64, 100, siltMix) + grain * 10)
+      const g = Math.floor(THREE.MathUtils.lerp(84, 124, siltMix) + grain * 10)
+      const b = Math.floor(THREE.MathUtils.lerp(80, 114, siltMix) + grain * 9)
 
       const idx = (y * size + x) * 4
       cImg.data[idx] = r
@@ -236,29 +236,50 @@ export function createOrganicSurfaceBump(repeat = 2, seed = 71) {
 }
 
 export function getLayeredRockPlacements() {
-  // [x, z, sx, sy, sz, rotY, hexColor, layer: 'fg' | 'mid' | 'bg']
+  // [x, z, sx, sy, sz, rotY, hexColor, layer: 'fg' | 'mid' | 'bg', variant]
+  // variant: 0 boulder | 1 tall slab | 2 wide shelf | 3 pitted limestone
   return [
-    // Foreground framing (kept low and off to the sides)
-    [-6.6, -0.4, 1.45, 0.52, 1.15, 0.4, "#1a2b30", "fg"],
-    [6.2, -0.6, 1.5, 0.58, 1.2, -0.7, "#1e3035", "fg"],
-    [3.8, -1.5, 0.92, 0.36, 0.78, 1.2, "#24373c", "fg"],
+    // Foreground framing (low and off to the sides; centre-left stays calm)
+    [-6.9, -0.2, 1.7, 0.6, 1.3, 0.4, "#1d3036", "fg", 2],
+    [6.4, -0.5, 1.5, 0.75, 1.25, -0.7, "#223639", "fg", 0],
+    [3.9, -1.4, 0.95, 0.45, 0.8, 1.2, "#26393e", "fg", 3],
+    [-3.3, 0.7, 0.85, 0.34, 0.7, 0.3, "#1c2f34", "fg", 3],
 
-    // Midground reef shelf & anchors (weighted right/center-right)
-    [-4.8, -5.2, 1.4, 0.54, 1.15, 0.8, "#1b2e33", "mid"],
-    [-1.8, -5.8, 1.05, 0.42, 0.88, -0.4, "#21353a", "mid"],
-    [0.8, -4.3, 1.25, 0.52, 1.0, 0.5, "#283e43", "mid"],
-    [2.7, -3.4, 1.4, 0.62, 1.12, -0.9, "#2b4247", "mid"],
-    [4.6, -2.5, 1.6, 0.72, 1.32, 0.3, "#253b40", "mid"],
-    [6.8, -3.2, 1.75, 0.76, 1.4, -1.1, "#1e3237", "mid"],
-    [1.6, -6.9, 1.65, 0.68, 1.28, 0.6, "#1c3035", "mid"],
-    [4.9, -6.6, 1.85, 0.78, 1.45, -0.5, "#192c31", "mid"],
+    // Midground reef shelf & anchors (weighted right / centre-right),
+    // varied heights and forms so the skyline is not a row of equal lumps
+    [-4.8, -5.2, 1.4, 0.75, 1.15, 0.8, "#1d3136", "mid", 1],
+    [-1.8, -5.8, 1.1, 0.5, 0.9, -0.4, "#223539", "mid", 0],
+    [0.8, -4.3, 1.25, 0.55, 1.0, 0.5, "#2a4046", "mid", 3],
+    [2.7, -3.4, 1.1, 1.05, 0.95, -0.9, "#2d4449", "mid", 1],
+    [4.6, -2.5, 1.6, 0.7, 1.3, 0.3, "#273d42", "mid", 2],
+    [6.8, -3.2, 1.7, 1.15, 1.35, -1.1, "#20343a", "mid", 1],
+    [1.6, -6.9, 1.7, 0.7, 1.3, 0.6, "#1e3237", "mid", 2],
+    [4.9, -6.6, 1.85, 1.0, 1.45, -0.5, "#1b2e33", "mid", 0],
+    // satellites break up the large masses
+    [3.6, -4.5, 0.7, 0.42, 0.6, 0.9, "#2a4046", "mid", 3],
+    [-0.8, -3.3, 0.62, 0.34, 0.5, 1.7, "#26393e", "mid", 0],
+    [8.0, -1.8, 1.1, 0.62, 0.9, -0.3, "#223639", "mid", 0],
+    [-3.4, -4.0, 0.75, 0.4, 0.62, -1.0, "#1f3338", "mid", 3],
 
     // Background reef outcrops fading into depth
-    [-7.5, -10.2, 2.5, 1.15, 1.9, 0.2, "#15252b", "bg"],
-    [-3.2, -11.4, 2.8, 1.25, 2.1, -0.6, "#14242a", "bg"],
-    [1.2, -11.8, 3.1, 1.35, 2.2, 0.9, "#15262c", "bg"],
-    [5.8, -10.8, 3.3, 1.45, 2.3, -0.3, "#14242a", "bg"],
-    [9.6, -9.6, 2.7, 1.2, 1.95, 1.1, "#132228", "bg"],
+    [-7.5, -10.2, 2.5, 1.15, 1.9, 0.2, "#15252b", "bg", 2],
+    [-3.2, -11.4, 2.8, 1.4, 2.1, -0.6, "#14242a", "bg", 1],
+    [1.2, -11.8, 3.1, 1.35, 2.2, 0.9, "#15262c", "bg", 0],
+    [5.8, -10.8, 3.3, 1.55, 2.3, -0.3, "#14242a", "bg", 2],
+    [9.6, -9.6, 2.7, 1.2, 1.95, 1.1, "#132228", "bg", 1],
+  ]
+}
+
+export function getBackgroundRidges() {
+  // [x, z, sx, sy, sz, rotY, variant 0..2]  distant, fog-softened skyline
+  return [
+    [-11, -13.5, 3.4, 1.3, 2.4, 0.3, 0],
+    [-7.5, -14.8, 3.8, 1.7, 2.6, -0.5, 1],
+    [-3.2, -15.5, 4.2, 1.9, 2.8, 0.9, 2],
+    [1.0, -16.0, 4.4, 2.0, 2.8, -0.2, 0],
+    [5.2, -15.0, 4.2, 1.8, 2.7, 0.6, 1],
+    [9.2, -13.8, 3.8, 1.5, 2.4, -0.8, 2],
+    [13.0, -12.5, 3.4, 1.3, 2.2, 0.2, 0],
   ]
 }
 

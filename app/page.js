@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react"
 import Header from "@/components/layout/Header"
 import Hero from "@/components/sections/Hero"
 import Reef from "@/components/sections/Reef"
+import Midwater from "@/components/sections/Midwater"
+import Archive from "@/components/sections/Archive"
 import OceanExperienceLoader from "@/components/three/OceanExperienceLoader"
 
 export default function Home() {
@@ -50,6 +52,8 @@ export default function Home() {
       <div ref={journeyRef} className="relative z-10">
         <Hero />
         <Reef />
+        <Midwater />
+        <Archive />
       </div>
     </main>
   )

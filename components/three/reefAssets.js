@@ -45,3 +45,40 @@ export function pickCoralGlb(growthForm, type = 0) {
   if (!list || list.length === 0) return null
   return list[Math.abs(type) % list.length]
 }
+
+/**
+ * Sand: ambientCG "Ground097" (rippled beach sand), CC0 1.0.
+ *
+ *   Asset page : https://ambientcg.com/view?id=Ground097
+ *   1K JPG zip : https://ambientcg.com/get?file=Ground097_1K-JPG.zip  (about 5 MB)
+ *   Licence    : CC0 1.0 Universal, https://docs.ambientcg.com/license/
+ *                (commercial use and bundling in a site allowed; credit is
+ *                optional but appreciated)
+ *
+ * No texture files ship with the project yet, so this is null and the reef
+ * uses the procedural sand. To enable the real PBR sand:
+ *
+ *   1. Download the 1K-JPG zip above and unzip it.
+ *   2. Copy these three files into  public/textures/sand/  :
+ *        Ground097_1K-JPG_Color.jpg
+ *        Ground097_1K-JPG_NormalGL.jpg   (three.js uses the OpenGL convention)
+ *        Ground097_1K-JPG_Roughness.jpg
+ *      If the zip only has Ground097_1K-JPG_NormalDX.jpg, use that file in
+ *      `normal` and set normalFlipY to true.
+ *   3. Replace `export const SAND_PBR = null` with:
+ *
+ *      export const SAND_PBR = {
+ *        color: "/textures/sand/Ground097_1K-JPG_Color.jpg",
+ *        normal: "/textures/sand/Ground097_1K-JPG_NormalGL.jpg",
+ *        roughness: "/textures/sand/Ground097_1K-JPG_Roughness.jpg",
+ *        normalFlipY: false,
+ *        repeat: [16, 13], // tiles over the 48 x 38 unit seabed; lower = larger grains
+ *        source: "https://ambientcg.com/view?id=Ground097",
+ *        license: "CC0 1.0 (ambientCG)",
+ *      }
+ *
+ * If a file is missing or fails to load, the procedural sand stays in use and
+ * a console warning is logged. Optional credit line for your site footer:
+ * "Sand texture: Ground097 by ambientCG.com (CC0)".
+ */
+export const SAND_PBR = null
