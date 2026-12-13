@@ -69,7 +69,7 @@ export default function Hero() {
         </p>
 
         <div className="max-w-[1080px]">
-          <h1 ref={titleRef} className="font-display text-[clamp(72px,11.2vw,160px)] font-normal leading-[0.78] tracking-[-0.06em]">
+          <h1 ref={titleRef} className="font-display text-[clamp(72px,11.2vw,160px)] font-normal leading-[1.02] tracking-[-0.06em] [&_div]:pb-[0.08em]">
             Life below
             <br />
             <span className="ml-[7vw] italic text-ocean-white/70">

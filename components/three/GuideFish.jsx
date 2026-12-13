@@ -8,6 +8,7 @@ import { addSwimBend, createPelagicFishGeometry, createPelagicFishTextures } fro
 
 const FORWARD_EPS = 0.05 // camera-space speed below which the fish keeps its heading
 const TO_CAMERA = new THREE.Vector3(0, 0, 1)
+const X_AXIS = new THREE.Vector3(1, 0, 0)
 
 /** Quaternion that points fish +X along `dir`, dorsal side up. */
 export function orientAlong(q, dir, m, side, up2) {
@@ -25,6 +26,7 @@ export function orientAlong(q, dir, m, side, up2) {
  * followed from the surface to the abyss. Its path lives in sceneRig (camera
  * space), so it is always composed in frame; it is turned into world space
  * here and faces the direction it is actually moving, so it never snaps.
+ * It banks into sideways moves and beats its tail faster when it speeds up.
  */
 export default function GuideFish({ isMobile = false, model = null }) {
   const meshRef = useRef()
@@ -56,15 +58,18 @@ export default function GuideFish({ isMobile = false, model = null }) {
       color: model && !model.map && model.color ? model.color : 0xffffff,
       map,
       bumpMap,
-      bumpScale: 0.01,
-      roughness: 0.3,
-      metalness: 0.38,
+      bumpScale: 0.012,
+      // No environment map in the scene: high metalness would only darken the
+      // silver flank, so keep it low and let roughness give the sheen.
+      roughness: 0.34,
+      metalness: 0.15,
       vertexColors: !model || model.hasColors,
       side: THREE.DoubleSide,
       emissive: new THREE.Color("#6fdcff"),
       emissiveIntensity: 0,
     })
-    addSwimBend(m, time, tailFreq)
+    // fin ripple / pectoral flap only exist on the procedural geometry
+    addSwimBend(m, time, tailFreq, !model)
     return m
   }, [model, map, bumpMap, time, tailFreq])
 
@@ -98,9 +103,12 @@ export default function GuideFish({ isMobile = false, model = null }) {
       moveDir: new THREE.Vector3(1, 0, 0),
       dir: new THREE.Vector3(),
       q: new THREE.Quaternion(),
+      bank: new THREE.Quaternion(),
       m: new THREE.Matrix4(),
       a: new THREE.Vector3(),
       b: new THREE.Vector3(),
+      roll: 0,
+      speedSmooth: 0,
       started: false,
     }),
     []
@@ -157,9 +165,18 @@ export default function GuideFish({ isMobile = false, model = null }) {
     s.world.copy(s.local).applyQuaternion(state.camera.quaternion).add(state.camera.position)
     mesh.position.lerp(s.world, 1 - Math.exp(-10 * dt))
     orientAlong(s.q, s.dir, s.m, s.a, s.b)
+
+    // Bank into sideways / vertical moves, and rock very slightly as it swims.
+    const sway = Math.sin(t * 0.8) * 0.04
+    const bankTarget = THREE.MathUtils.clamp(-s.vel.x * 0.22 + s.vel.y * 0.06, -0.55, 0.55) + sway
+    s.roll = THREE.MathUtils.damp(s.roll, bankTarget, 3, dt)
+    s.bank.setFromAxisAngle(X_AXIS, s.roll)
+    s.q.multiply(s.bank)
     mesh.quaternion.slerp(s.q, 1 - Math.exp(-4 * dt))
 
-    tailFreq.value = 6 + Math.min(speed, 2) * 4
+    // Tail beat follows a smoothed speed, so it never stutters on scroll steps.
+    s.speedSmooth = THREE.MathUtils.damp(s.speedSmooth, Math.min(speed, 2), 3, dt)
+    tailFreq.value = 6 + s.speedSmooth * 4
     material.emissiveIntensity = g.glow * 0.6
 
     if (glowRef.current) {
