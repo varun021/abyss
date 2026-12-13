@@ -82,3 +82,48 @@ export function pickCoralGlb(growthForm, type = 0) {
  * "Sand texture: Ground097 by ambientCG.com (CC0)".
  */
 export const SAND_PBR = null
+/**
+ * Real fish models (GLB), one per role. Every slot is null, so the
+ * procedural fish from fishKit.js is used everywhere.
+ *
+ *   guide   — the fish the visitor follows (GuideFish.jsx)
+ *   pelagic — open-ocean schools (OpenOceanSchools.jsx)
+ *   reef    — reef schools around the coral heads (ReefFish.jsx); the model's
+ *             colour is multiplied by each school's palette colour, so one
+ *             untextured, light-coloured model still gives three species
+ *
+ * Copy the optimised .glb into /public/models and set the slot:
+ *
+ *   guide: {
+ *     url: "/models/jack.glb",   // public URL, starting with "/"
+ *     forward: "+x",             // axis the nose points along in the file: "+x" | "-x" | "+z" | "-z" (Y-up)
+ *     source: "https://…",       // where it came from
+ *     license: "CC0 1.0",        // licence + attribution requirement
+ *   },
+ *
+ * The loader (fishModels.jsx) merges the model into one static mesh, turns it
+ * nose-first along +X and scales it to the procedural fish's length, so any
+ * size works and no rig or animation is needed: the swim is the same
+ * vertex-shader bend the procedural fish use, and schools stay instanced.
+ * The model's base colour texture (or colour) is used; vertex colours too if
+ * every part has them. Body-only models swim best: the bend is strongest at
+ * the tail end, so keep the tail fin in the same mesh.
+ *
+ * While a file loads, or if it fails, the procedural fish is shown and a
+ * console warning is logged.
+ *
+ * Budget: a few hundred to ~3k triangles for school fish (they are drawn
+ * dozens of times), up to ~10k for the guide; one texture <= 512px.
+ *   npx @gltf-transform/cli optimize in.glb out.glb \
+ *     --compress meshopt --texture-compress webp --texture-size 512
+ * (meshopt decodes locally; Draco makes drei fetch its decoder from a CDN.)
+ */
+export const FISH_GLB_MANIFEST = {
+  guide: null,
+  pelagic: null,
+  reef: null,
+}
+
+export function pickFishGlb(slot) {
+  return FISH_GLB_MANIFEST[slot] ?? null
+}

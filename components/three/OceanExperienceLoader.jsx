@@ -7,6 +7,6 @@ const OceanExperience = dynamic(() => import("./OceanExperience"), {
   loading: () => null,
 })
 
-export default function OceanExperienceLoader({ scrollProgressRef }) {
-  return <OceanExperience scrollProgressRef={scrollProgressRef} />
+export default function OceanExperienceLoader() {
+  return <OceanExperience />
 }

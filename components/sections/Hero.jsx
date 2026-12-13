@@ -1,10 +1,26 @@
 "use client"
 
 import { useEffect, useRef } from "react"
-import { ArrowUpRight } from "lucide-react"
+import { ArrowDown } from "lucide-react"
+import { gsap, useGSAP } from "@/components/journey/gsap"
+import { MOTION, riseLines } from "@/components/journey/reveals"
 
 export default function Hero() {
   const videoRef = useRef(null)
+  const sectionRef = useRef(null)
+  const titleRef = useRef(null)
+
+  // On load: the title rises out of the water line by line, then the rest.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      mm.add(MOTION, () => {
+        riseLines(titleRef.current, { scroll: false, delay: 0.25, stagger: 0.16 })
+        gsap.from("[data-hero-fade]", { opacity: 0, y: 12, duration: 1.2, delay: 0.9, stagger: 0.12, ease: "power3.out" })
+      })
+    },
+    { scope: sectionRef }
+  )
 
   useEffect(() => {
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -15,7 +31,8 @@ export default function Hero() {
 
   return (
     <section
-      id="home"
+      id="surface"
+      ref={sectionRef}
       className="relative z-10 isolate flex min-h-svh flex-col overflow-visible bg-ocean-black text-ocean-white"
     >
       {/*
@@ -47,12 +64,12 @@ export default function Hero() {
       </div>
 
       <div className="relative z-10 flex flex-1 flex-col justify-center px-[8%] pb-24 pt-32 max-md:px-[7%] max-md:pb-28 max-md:pt-28">
-        <p className="mb-10 font-mono text-[10px] uppercase tracking-[0.18em] text-ocean-muted">
-          Surface to shelf — 05–30 m
+        <p data-hero-fade className="mb-10 font-mono text-[10px] uppercase tracking-[0.18em] text-ocean-muted">
+          00 / Surface · 0–5 m
         </p>
 
         <div className="max-w-[1080px]">
-          <h1 className="font-display text-[clamp(72px,11.2vw,160px)] font-normal leading-[0.78] tracking-[-0.06em]">
+          <h1 ref={titleRef} className="font-display text-[clamp(72px,11.2vw,160px)] font-normal leading-[0.78] tracking-[-0.06em]">
             Life below
             <br />
             <span className="ml-[7vw] italic text-ocean-white/70">
@@ -62,18 +79,19 @@ export default function Hero() {
         </div>
 
         <div className="mt-14 flex max-w-[860px] items-end justify-between gap-10 max-md:mt-10 max-md:flex-col max-md:items-start max-md:gap-7">
-          <p className="max-w-[340px] font-sans text-sm leading-[1.85] text-ocean-white/80">
-            Notes from coastal waters, coral shelves and the organisms that
-            depend on steady currents and clean light.
+          <p data-hero-fade className="max-w-[340px] font-sans text-sm leading-[1.85] text-ocean-white/80">
+            One fish, followed from the sunlit surface to the floor of the
+            abyss. Scroll to dive.
           </p>
 
           <a
-            href="#discover"
+            data-hero-fade
+            href="#begin"
             className="group inline-flex items-center gap-4 border-b border-ocean-white/35 pb-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ocean-white/90 transition-colors hover:border-ocean-white"
           >
-            <span>Shallow reef</span>
-            <span className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-              <ArrowUpRight size={15} />
+            <span>Begin the descent</span>
+            <span className="transition-transform duration-300 group-hover:translate-y-0.5">
+              <ArrowDown size={15} />
             </span>
           </a>
         </div>

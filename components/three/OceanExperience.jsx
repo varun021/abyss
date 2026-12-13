@@ -6,7 +6,7 @@ import { Canvas } from "@react-three/fiber"
 import { AdaptiveDpr, Preload } from "@react-three/drei"
 import ReefScene from "./ReefScene"
 
-export default function OceanExperience({ scrollProgressRef }) {
+export default function OceanExperience() {
   const [contextLost, setContextLost] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
 
@@ -54,10 +54,7 @@ export default function OceanExperience({ scrollProgressRef }) {
       >
         <Suspense fallback={null}>
           {!contextLost && (
-            <ReefScene
-              scrollProgressRef={scrollProgressRef}
-              isMobile={isMobile}
-            />
+            <ReefScene isMobile={isMobile} />
           )}
           <AdaptiveDpr pixelated />
           <Preload all />

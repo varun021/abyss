@@ -11,8 +11,9 @@
   --font-mono: var(--font-plex-mono);
 }
 
+/* No scroll-behavior: smooth here: Lenis (page.js) does the smoothing and
+   anchor scrolling, and native smooth scrolling would fight it. */
 html {
-  scroll-behavior: smooth;
   background: var(--color-ocean-black);
 }
 

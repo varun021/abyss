@@ -4,9 +4,10 @@ import { useEffect, useState } from "react"
 import { ArrowUpRight, Menu, X } from "lucide-react"
 
 const links = [
-  { label: "Shallow reef", href: "#discover" },
-  { label: "Midwater", href: "#marine-life" },
-  { label: "Archive", href: "#about" },
+  { label: "Coral", href: "#coral" },
+  { label: "Open ocean", href: "#open-ocean" },
+  { label: "Into the deep", href: "#deep" },
+  { label: "Abyss", href: "#abyss" },
 ]
 
 export default function Header() {
@@ -66,7 +67,7 @@ export default function Header() {
 
         {/* Wordmark */}
         <a
-          href="#home"
+          href="#surface"
           onClick={closeMenu}
           className="group flex items-baseline gap-2.5 text-ocean-white"
           aria-label="Abyss home"
@@ -94,18 +95,6 @@ export default function Header() {
             </a>
           ))}
         </nav>
-
-        {/* Quiet desktop anchor */}
-        <a
-          href="#discover"
-          className="group inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-ocean-white/75 transition-colors hover:text-ocean-white max-md:hidden"
-        >
-          <span>05–30 m</span>
-          <ArrowUpRight
-            size={14}
-            className="text-ocean-muted transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ocean-white"
-          />
-        </a>
 
         {/* Mobile toggle */}
         <button

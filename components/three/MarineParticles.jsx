@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
+import { createRng } from "./reefEnvironmentData"
 
 function createMarineSnowTexture() {
   const canvas = document.createElement("canvas")
@@ -33,24 +34,25 @@ export default function MarineParticles({ count = 260 }) {
   const { positions, seeds, geometry } = useMemo(() => {
     const pos = new Float32Array(count * 3)
     const seedArr = new Float32Array(count * 3)
+    const rng = createRng(1729)
 
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * bounds.x
+      pos[i * 3] = (rng() - 0.5) * bounds.x
       pos[i * 3 + 1] = THREE.MathUtils.lerp(
         bounds.yMin,
         bounds.yMax,
-        Math.random()
+        rng()
       )
       pos[i * 3 + 2] = THREE.MathUtils.lerp(
         bounds.zMin,
         bounds.zMax,
-        Math.random()
+        rng()
       )
 
-      seedArr[i * 3] = Math.random() * Math.PI * 2
-      seedArr[i * 3 + 1] = 0.35 + Math.random() * 0.65
+      seedArr[i * 3] = rng() * Math.PI * 2
+      seedArr[i * 3 + 1] = 0.35 + rng() * 0.65
       // Gentle downward/current drift with occasional slow upward eddy
-      seedArr[i * 3 + 2] = (Math.random() - 0.58) * 0.028
+      seedArr[i * 3 + 2] = (rng() - 0.58) * 0.028
     }
 
     const geom = new THREE.BufferGeometry()

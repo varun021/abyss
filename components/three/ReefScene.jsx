@@ -3,10 +3,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
+import { journey } from "../journey/journey"
+import { rig, createSceneTimeline } from "./sceneRig"
+import GuideFish from "./GuideFish"
+import { WithFishModel } from "./fishModels"
+import Manta from "./Manta"
+import ReefPlants from "./ReefPlants"
+import ReefFish from "./ReefFish"
 import CoralCluster from "./CoralCluster"
 import { createRockField } from "./reefRocks"
 import { SAND_PBR } from "./reefAssets"
 import MarineParticles from "./MarineParticles"
+import OpenOceanSchools from "./OpenOceanSchools"
+import AbyssLife from "./AbyssLife"
 import {
   createOrganicSurfaceBump,
   createSandTextures,
@@ -90,27 +99,19 @@ function attachCausticsShader(material, timeUniform, strength = 0.16, opts = {})
     `caustics-doc-${strength.toFixed(2)}-${antiTile ? "at" : "na"}`
 }
 
-/** Water colour shifts from lit shallows to deep water as the camera descends. */
-const WATER_SHALLOW = new THREE.Color("#134552")
-const WATER_DEEP = new THREE.Color("#0b252d")
-const GLOW_SHALLOW = new THREE.Color("#2f8497")
-const GLOW_DEEP = new THREE.Color("#1d5a69")
-const WATER_ABYSS = new THREE.Color("#050f19")
-
 /**
- * The page is Hero + Reef + Midwater + Archive, and the page-level progress runs
- * 0..1 across all of it. Keep this equal to the number of sections inside the
- * journey div in page.js. The first two sections drive the reef exactly as
- * before (reef 0..1); everything after drives the deep descent (deep 0..1).
+ * Smooths the journey position once per frame and plays the scene timeline
+ * to it. Runs before every other frame callback (priority -1) so all scene
+ * components read the same rig values.
  */
-const JOURNEY_SECTIONS = 4
-
-function splitProgress(raw) {
-  const x = THREE.MathUtils.clamp(raw, 0, 1) * (JOURNEY_SECTIONS - 1)
-  return {
-    reef: THREE.MathUtils.clamp(x, 0, 1),
-    deep: THREE.MathUtils.clamp((x - 1) / (JOURNEY_SECTIONS - 2), 0, 1),
-  }
+function RigDriver() {
+  const tl = useMemo(() => createSceneTimeline(), [])
+  useEffect(() => () => tl.kill(), [tl])
+  useFrame((_, delta) => {
+    rig.c = THREE.MathUtils.damp(rig.c, journey.c, 4.5, Math.min(delta, 0.05))
+    tl.time(rig.c)
+  }, -1)
+  return null
 }
 
 const smooth01 = (a, b, x) => {
@@ -123,7 +124,7 @@ const smooth01 = (a, b, x) => {
  * camera feel like it is sinking once the reef has left the frame. Wraps in
  * the vertex shader, so there is no per-frame buffer work.
  */
-function MarineSnow({ scrollProgressRef, isMobile }) {
+function MarineSnow({ isMobile }) {
   const ref = useRef()
   const count = isMobile ? 320 : 760
   const { geometry, material, uniforms } = useMemo(() => {
@@ -183,26 +184,36 @@ function MarineSnow({ scrollProgressRef, isMobile }) {
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
 
   useFrame((state) => {
-    const { deep } = splitProgress(scrollProgressRef?.current ?? 0)
     uniforms.uTime.value = state.clock.elapsedTime
-    uniforms.uDrop.value = deep
-    uniforms.uAmount.value = 0.85 * smooth01(0.02, 0.3, deep)
+    // Keeps rising for the whole descent (wraps in the shader).
+    uniforms.uDrop.value = Math.max(0, rig.c - 2) / 3
+    uniforms.uAmount.value = rig.snow
     uniforms.uScale.value = state.size.height * state.viewport.dpr * 0.5
     if (ref.current) ref.current.position.copy(state.camera.position)
-    if (ref.current) ref.current.visible = deep > 0.01
+    if (ref.current) ref.current.visible = rig.snow > 0.01
   })
 
   return <points ref={ref} geometry={geometry} material={material} frustumCulled={false} />
 }
 
 /**
- * Single camera controller: maps scroll descent (0 = surface approach, 1 = reef view)
- * with subtle layered ambient motion inside one unified frame update.
+ * Single camera controller. Every move comes from the scene timeline (rig):
+ *
+ * Surface/Journey: holds high in bright water while the guide is introduced.
+ * Coral:   cranes down, orbiting the reef from the right, and lands on the
+ *          original reef framing at orbit = 1 (the Coral section's view).
+ * Open ocean / Encounter: trucks and dollies with the schools and the manta.
+ * Deep / Abyss / Final: looks further down while the lens narrows.
+ * Throughout: a slight roll that follows scroll speed (off for reduced motion).
  */
-function DescentCameraController({ scrollProgressRef }) {
+const ORBIT_PIVOT = new THREE.Vector2(-0.35, -3.5) // x, z the reef orbit turns around
+const ORBIT_START = 0.42 // radians to the right of the final reef framing
+
+function DescentCameraController() {
   const { camera } = useThree()
-  const smoothedProgress = useRef(0)
-  const smoothedDeep = useRef(0)
+  const roll = useRef(0)
+  const prevC = useRef(null)
+  const baseFov = useRef(null)
   const desiredPos = useMemo(() => new THREE.Vector3(), [])
   const desiredTarget = useMemo(() => new THREE.Vector3(), [])
   const currentTarget = useMemo(() => new THREE.Vector3(-0.3, 1.2, -4.0), [])
@@ -210,26 +221,23 @@ function DescentCameraController({ scrollProgressRef }) {
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
-    const split = splitProgress(scrollProgressRef?.current ?? 0)
+    if (baseFov.current === null) baseFov.current = camera.fov
+    if (prevC.current === null) prevC.current = rig.c
+    const scrollVel = (rig.c - prevC.current) / Math.max(dt, 1e-4)
+    prevC.current = rig.c
 
-    smoothedProgress.current = THREE.MathUtils.damp(
-      smoothedProgress.current,
-      split.reef,
-      4.5,
-      dt
-    )
-    smoothedDeep.current = THREE.MathUtils.damp(smoothedDeep.current, split.deep, 4.5, dt)
+    const p = rig.orbit
+    const pe = smooth01(0, 1, p)
 
-    const p = smoothedProgress.current
-    const d = smoothedDeep.current
-
-    const baseX = THREE.MathUtils.lerp(-0.15, -0.35, p)
+    // Reef orbit: angle and radius both settle on (-0.35, 1.55, 9.5) at p = 1.
+    const angle = (1 - pe) * ORBIT_START
+    const radius = THREE.MathUtils.lerp(14.9, 13.0, p)
+    const baseX = ORBIT_PIVOT.x + Math.sin(angle) * radius + rig.truck
+    const baseZ = ORBIT_PIVOT.y + Math.cos(angle) * radius - rig.dolly
     const baseY = THREE.MathUtils.lerp(4.4, 1.55, p)
-    const baseZ = THREE.MathUtils.lerp(11.4, 9.5, p)
 
-    const lookX = THREE.MathUtils.lerp(-0.2, -0.65, p)
-    // Past the reef the gaze settles slightly downward into open water
-    const lookY = THREE.MathUtils.lerp(1.4, 0.12, p) - smooth01(0, 1, d) * 1.1
+    const lookX = THREE.MathUtils.lerp(-0.2, -0.65, p) + rig.truck * 0.6
+    const lookY = THREE.MathUtils.lerp(1.4, 0.12, p) - rig.lookDown * 1.1
     const lookZ = THREE.MathUtils.lerp(-4.5, -3.5, p)
 
     const ambientX = Math.sin(t * 0.11) * 0.13
@@ -241,6 +249,19 @@ function DescentCameraController({ scrollProgressRef }) {
     camera.position.lerp(desiredPos, 1 - Math.exp(-6 * dt))
     currentTarget.lerp(desiredTarget, 1 - Math.exp(-6 * dt))
     camera.lookAt(currentTarget)
+
+    // Bank into scroll moves; a slow drift keeps it from ever sitting dead level.
+    const rollTarget = journey.reduced
+      ? 0
+      : THREE.MathUtils.clamp(scrollVel * 0.03, -0.035, 0.035) + Math.sin(t * 0.07) * 0.008
+    roll.current = THREE.MathUtils.damp(roll.current, rollTarget, 2.5, dt)
+    camera.rotateZ(roll.current)
+
+    const fov = baseFov.current - (journey.reduced ? 0 : rig.fov)
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
   })
 
   return null
@@ -592,7 +613,7 @@ function SurfaceGlow({ uniforms }) {
  * following the camera so the surface light is always overhead. They thin out
  * toward the Archive.
  */
-function DeepRays({ scrollProgressRef, timeUniform }) {
+function DeepRays({ timeUniform }) {
   const groupRef = useRef()
   const { geometry, material, amount } = useMemo(() => {
     const amountU = { value: 0 }
@@ -636,8 +657,7 @@ function DeepRays({ scrollProgressRef, timeUniform }) {
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
 
   useFrame((state) => {
-    const { deep } = splitProgress(scrollProgressRef?.current ?? 0)
-    amount.value = 0.06 * smooth01(0.03, 0.3, deep) * (1 - 0.75 * smooth01(0.45, 1, deep))
+    amount.value = rig.rays
     const g = groupRef.current
     if (!g) return
     g.visible = amount.value > 0.001
@@ -743,7 +763,7 @@ function SoftLightScattering({ timeUniform }) {
   )
 }
 
-export default function ReefScene({ scrollProgressRef, isMobile = false }) {
+export default function ReefScene({ isMobile = false }) {
   const timeUniform = useMemo(() => ({ value: 0 }), [])
   const coralBump = useMemo(() => createOrganicSurfaceBump(2.5, 83), [])
   const rockField = useMemo(() => createRockField({ isMobile }), [isMobile])
@@ -752,8 +772,8 @@ export default function ReefScene({ scrollProgressRef, isMobile = false }) {
     return () => rockField.dispose()
   }, [rockField])
   const sunLightRef = useRef()
-  const waterProgress = useRef(0)
-  const deepProgress = useRef(0)
+  const hemiRef = useRef()
+  const fillRef = useRef()
   const reefGroupRef = useRef()
   const glowUniforms = useMemo(
     () => ({
@@ -777,57 +797,30 @@ export default function ReefScene({ scrollProgressRef, isMobile = false }) {
     const t = state.clock.elapsedTime
     timeUniform.value = t
 
-    const split = splitProgress(scrollProgressRef?.current ?? 0)
-    const p = split.reef
-
-    // Depth colour blending: fog and background share one colour so the far
-    // edge of the seabed melts into the water, and both deepen with scroll.
-    waterProgress.current = THREE.MathUtils.damp(
-      waterProgress.current,
-      p,
-      3,
-      Math.min(delta, 0.05)
-    )
-    const wp = waterProgress.current
-    const k = wp * wp * (3 - 2 * wp)
-    deepProgress.current = THREE.MathUtils.damp(
-      deepProgress.current,
-      split.deep,
-      3,
-      Math.min(delta, 0.05)
-    )
-    const dp = deepProgress.current
-    const dk = smooth01(0, 1, dp)
-
     // The reef leaves by travelling away first (so the camera never meets the
     // sand edge) and then rising out of frame: the camera is effectively sinking.
-    const g = smooth01(0, 0.5, dp)
+    const g = rig.reefAway
     if (reefGroupRef.current) {
       const grp = reefGroupRef.current
       grp.visible = g < 0.995
       grp.position.set(0, smooth01(0.2, 1, g) * 34, -(1 - (1 - g) * (1 - g)) * 46)
     }
 
+    // Fog and background share one colour so the far edge of everything
+    // melts into the water; the timeline darkens both with depth.
     const { scene } = state
     if (scene.fog) {
-      scene.fog.color.lerpColors(WATER_SHALLOW, WATER_DEEP, k).lerp(WATER_ABYSS, dk)
-      // Thicken the water while the reef leaves so it dissolves instead of
-      // showing a hard seabed edge against open water.
-      scene.fog.density =
-        THREE.MathUtils.lerp(0.046, 0.058, k) + 0.13 * smooth01(0, 0.35, dp)
-      if (scene.background && scene.background.isColor) {
-        scene.background.copy(scene.fog.color)
-      }
-      glowUniforms.uBase.value.copy(scene.fog.color)
-      glowUniforms.uTop.value.lerpColors(GLOW_SHALLOW, GLOW_DEEP, k).lerp(WATER_DEEP, dk)
-      glowUniforms.uDeep.value = dk
-      glowUniforms.uAmount.value =
-        THREE.MathUtils.lerp(0.62, 0.5, k) * (1 - 0.8 * smooth01(0, 0.7, dp))
+      scene.fog.color.copy(rig.water)
+      scene.fog.density = rig.fog
+      if (scene.background && scene.background.isColor) scene.background.copy(rig.water)
+      glowUniforms.uBase.value.copy(rig.water)
+      glowUniforms.uTop.value.copy(rig.glowTop)
+      glowUniforms.uDeep.value = rig.glowDeep
+      glowUniforms.uAmount.value = rig.glowAmount
     }
-    if (sunLightRef.current) {
-      // Attenuate slightly as the camera descends deeper into the reef
-      sunLightRef.current.intensity = THREE.MathUtils.lerp(2.5, 2.2, p)
-    }
+    if (sunLightRef.current) sunLightRef.current.intensity = rig.sun
+    if (hemiRef.current) hemiRef.current.intensity = rig.hemi
+    if (fillRef.current) fillRef.current.intensity = rig.fill
   })
 
   return (
@@ -835,7 +828,7 @@ export default function ReefScene({ scrollProgressRef, isMobile = false }) {
       <color attach="background" args={["#134552"]} />
       <fogExp2 attach="fog" args={["#134552", 0.046]} />
 
-      <hemisphereLight args={["#8fc3cb", "#1a3a42", 1.05]} />
+      <hemisphereLight ref={hemiRef} args={["#8fc3cb", "#1a3a42", 1.05]} />
 
       <directionalLight
         ref={sunLightRef}
@@ -855,11 +848,14 @@ export default function ReefScene({ scrollProgressRef, isMobile = false }) {
       />
 
       <directionalLight
+        ref={fillRef}
         position={[4.5, 3.8, -9.5]}
         intensity={1.0}
         color="#5fa3b0"
       />
 
+      <RigDriver />
+      <DescentCameraController />
       <SurfaceGlow uniforms={glowUniforms} />
       <group ref={reefGroupRef}>
         <SoftLightScattering timeUniform={timeUniform} />
@@ -869,11 +865,16 @@ export default function ReefScene({ scrollProgressRef, isMobile = false }) {
           rockField={rockField}
         />
         <ReefCorals bumpMap={coralBump} isMobile={isMobile} rockField={rockField} />
+        <ReefPlants rockField={rockField} timeUniform={timeUniform} isMobile={isMobile} />
+        <WithFishModel slot="reef">{(model) => <ReefFish isMobile={isMobile} model={model} />}</WithFishModel>
       </group>
-      <DeepRays scrollProgressRef={scrollProgressRef} timeUniform={timeUniform} />
-      <MarineSnow scrollProgressRef={scrollProgressRef} isMobile={isMobile} />
+      <DeepRays timeUniform={timeUniform} />
+      <MarineSnow isMobile={isMobile} />
       <MarineParticles count={isMobile ? 150 : 260} />
-      <DescentCameraController scrollProgressRef={scrollProgressRef} />
+      <WithFishModel slot="pelagic">{(model) => <OpenOceanSchools isMobile={isMobile} model={model} />}</WithFishModel>
+      <AbyssLife isMobile={isMobile} />
+      <WithFishModel slot="guide">{(model) => <GuideFish isMobile={isMobile} model={model} />}</WithFishModel>
+      <Manta isMobile={isMobile} />
     </>
   )
 }
